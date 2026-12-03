@@ -1,0 +1,103 @@
+Kernel atual: o .remove do platform_driver passou a ser void (6.11) e
+struct fd nao tem mais .file, usa fd_file() (6.12). Fora isso, o codigo
+da Rockchip fica como esta; o resto da adaptacao esta em compat/.
+--- a/mpp_vdpu2.c	2026-11-30 10:35:26.822956468 -0300
++++ b/mpp_vdpu2.c	2026-11-30 10:35:26.892956468 -0300
+@@ -784,7 +784,7 @@
+ 	return 0;
+ }
+ 
+-static int vdpu_remove(struct platform_device *pdev)
++static void vdpu_remove(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 	struct mpp_dev *mpp = dev_get_drvdata(dev);
+@@ -793,7 +793,6 @@
+ 	mpp_dev_remove(mpp);
+ 	vdpu_procfs_remove(mpp);
+ 
+-	return 0;
+ }
+ 
+ struct platform_driver rockchip_vdpu2_driver = {
+--- a/mpp_vepu2.c	2026-11-30 10:35:26.832956468 -0300
++++ b/mpp_vepu2.c	2026-11-30 10:35:26.912956468 -0300
+@@ -1224,7 +1224,7 @@
+ 	return ret;
+ }
+ 
+-static int vepu_remove(struct platform_device *pdev)
++static void vepu_remove(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 	struct device_node *np = dev->of_node;
+@@ -1257,7 +1257,6 @@
+ 		vepu_procfs_remove(mpp);
+ 	}
+ 
+-	return 0;
+ }
+ 
+ static void vepu_shutdown(struct platform_device *pdev)
+--- a/mpp_rkvdec.c	2026-11-30 10:35:26.842956468 -0300
++++ b/mpp_rkvdec.c	2026-11-30 10:35:26.922956468 -0300
+@@ -1903,7 +1903,7 @@
+ 	return 0;
+ }
+ 
+-static int rkvdec_remove(struct platform_device *pdev)
++static void rkvdec_remove(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 	struct mpp_dev *mpp = platform_get_drvdata(pdev);
+@@ -1912,7 +1912,6 @@
+ 	mpp_dev_remove(mpp);
+ 	rkvdec_procfs_remove(mpp);
+ 
+-	return 0;
+ }
+ 
+ struct platform_driver rockchip_rkvdec_driver = {
+--- a/mpp_service.c	2026-11-30 10:35:26.862956468 -0300
++++ b/mpp_service.c	2026-11-30 10:35:26.932956468 -0300
+@@ -496,7 +496,7 @@
+ 	return ret;
+ }
+ 
+-static int mpp_service_remove(struct platform_device *pdev)
++static void mpp_service_remove(struct platform_device *pdev)
+ {
+ 	struct mpp_taskqueue *queue;
+ 	struct device *dev = &pdev->dev;
+@@ -522,7 +522,6 @@
+ 	class_destroy(srv->cls);
+ 	mpp_procfs_remove(srv);
+ 
+-	return 0;
+ }
+ 
+ static const struct of_device_id mpp_dt_ids[] = {
+--- a/mpp_common.c	2026-11-30 10:35:26.872956468 -0300
++++ b/mpp_common.c	2026-11-30 10:35:26.952956468 -0300
+@@ -1555,7 +1555,7 @@
+ 			goto session_switch_done;
+ 
+ 		f = fdget(bat_msg.fd);
+-		if (!f.file) {
++		if (!fd_file(f)) {
+ 			int ret = -EBADF;
+ 
+ 			mpp_err("fd %d get session failed\n", bat_msg.fd);
+@@ -1576,10 +1576,10 @@
+ 		}
+ 
+ 		/* switch session */
+-		session = f.file->private_data;
++		session = fd_file(f)->private_data;
+ 		msgs = get_task_msgs(session);
+ 
+-		if (f.file->private_data == session)
++		if (fd_file(f)->private_data == session)
+ 			msgs->ext_fd = bat_msg.fd;
+ 
+ 		msgs->f = f;

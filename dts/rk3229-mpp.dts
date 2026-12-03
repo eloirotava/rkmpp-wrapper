@@ -1,0 +1,107 @@
+/*
+ * Overlay: entrega o VPU do RK3228/RK3229 ao driver MPP da Rockchip (rkmppw)
+ * em vez dos drivers do mainline (hantro, rkvdec).
+ *
+ * - desliga os nos do mainline (vpu, vdec);
+ * - mpp-srv: o servico que agrupa os blocos;
+ * - vepu/vdpu: o VPU2 combinado (encoder em 0x000, decoder em 0x400), com o
+ *   mesmo IOMMU, clocks e fila: nunca rodam ao mesmo tempo;
+ * - rkvdec: decodificador H.264/HEVC/VP9, variante rk3328 do MPP (que traz o
+ *   contorno do rk322x no pre-fetch de colmv do HEVC), em fila propria.
+ *
+ * Numeros do RK3228 (dt-bindings/clock/rk3228-cru.h):
+ *   ACLK_VPU 0xca, HCLK_VPU 0x1d0, ACLK_RKVDEC 0xcb, HCLK_RKVDEC 0x1d1,
+ *   SCLK_VDEC_CABAC 0x85, SCLK_VDEC_CORE 0x86;
+ *   SRST_VPU_A 112, SRST_VPU_H 113, SRST_RKVDEC_A 118, SRST_RKVDEC_NOC_A 119,
+ *   SRST_RKVDEC_H 120, SRST_RKVDEC_NOC_H 121, SRST_RKVDEC_CORE 122,
+ *   SRST_RKVDEC_CABAC 123; power domains VPU 6, RKVDEC 7.
+ */
+/dts-v1/;
+/plugin/;
+
+/ {
+	fragment@0 {
+		target = <&vpu>;
+		__overlay__ { status = "disabled"; };
+	};
+
+	fragment@1 {
+		target = <&vdec>;
+		__overlay__ { status = "disabled"; };
+	};
+
+	fragment@2 {
+		target-path = "/";
+		__overlay__ {
+			mpp_srv: mpp-srv {
+				compatible = "rockchip,mpp-service";
+				rockchip,taskqueue-count = <2>;
+				rockchip,resetgroup-count = <2>;
+				/*
+				 * vdpu2 (MPP_DRIVER_VDPU2 = 3) e vepu2 (MPP_DRIVER_VEPU2 = 4)
+				 * dividem o vpu_mmu (mesmo iommu_group): com a mascara, o MPP
+				 * marca os dois drivers como driver_managed_dma e alterna o
+				 * IOMMU a cada tarefa. Sem ela, quem faz o probe primeiro fica
+				 * com o grupo e o outro recebe -EBUSY no dma_configure.
+				 */
+				rockchip,iommu-shared-mask = <0x18>;
+				status = "okay";
+			};
+
+			vepu@20020000 {
+				compatible = "rockchip,vpu-encoder-v2";
+				reg = <0x20020000 0x400>;
+				interrupts = <0 11 4>;
+				interrupt-names = "irq_enc";
+				clocks = <&cru 0xca>, <&cru 0x1d0>;
+				clock-names = "aclk_vcodec", "hclk_vcodec";
+				resets = <&cru 112>, <&cru 113>;
+				reset-names = "shared_video_a", "shared_video_h";
+				iommus = <&vpu_mmu>;
+				power-domains = <&power 6>;
+				rockchip,srv = <&mpp_srv>;
+				rockchip,taskqueue-node = <0>;
+				rockchip,resetgroup-node = <0>;
+				status = "okay";
+			};
+
+			vdpu@20020400 {
+				compatible = "rockchip,vpu-decoder-v2";
+				reg = <0x20020400 0x400>;
+				interrupts = <0 9 4>;
+				interrupt-names = "irq_dec";
+				clocks = <&cru 0xca>, <&cru 0x1d0>;
+				clock-names = "aclk_vcodec", "hclk_vcodec";
+				resets = <&cru 112>, <&cru 113>;
+				reset-names = "shared_video_a", "shared_video_h";
+				iommus = <&vpu_mmu>;
+				power-domains = <&power 6>;
+				rockchip,srv = <&mpp_srv>;
+				rockchip,taskqueue-node = <0>;
+				rockchip,resetgroup-node = <0>;
+				status = "okay";
+			};
+
+			rkvdec@20030000 {
+				compatible = "rockchip,rkv-decoder-rk3328", "rockchip,rkv-decoder-v1";
+				reg = <0x20030000 0x480>;
+				interrupts = <0 7 4>;
+				interrupt-names = "irq_dec";
+				clocks = <&cru 0xcb>, <&cru 0x1d1>, <&cru 0x85>, <&cru 0x86>;
+				clock-names = "aclk_vcodec", "hclk_vcodec", "clk_cabac", "clk_core";
+				rockchip,normal-rates = <200000000>, <0>, <300000000>, <300000000>;
+				rockchip,advanced-rates = <300000000>, <0>, <300000000>, <300000000>;
+				resets = <&cru 118>, <&cru 120>, <&cru 119>, <&cru 121>,
+					 <&cru 123>, <&cru 122>;
+				reset-names = "video_a", "video_h", "niu_a", "niu_h",
+					      "video_cabac", "video_core";
+				iommus = <&vdec_mmu>;
+				power-domains = <&power 7>;
+				rockchip,srv = <&mpp_srv>;
+				rockchip,taskqueue-node = <1>;
+				rockchip,resetgroup-node = <1>;
+				status = "okay";
+			};
+		};
+	};
+};

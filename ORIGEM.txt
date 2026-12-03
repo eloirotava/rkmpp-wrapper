@@ -1,0 +1,4 @@
+Fonte: https://github.com/rockchip-linux/kernel (branch develop-6.1)
+Commit: 77168c8d5ab82399f65a80e9f807b50ba37cf483 (2026-07-29)
+Caminho: drivers/video/rockchip/mpp/
+Copiado intocado; adaptacoes ficam em ../compat e ../patches.
