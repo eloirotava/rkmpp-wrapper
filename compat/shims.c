@@ -16,7 +16,7 @@
 #include <asm/dma-iommu.h>
 #endif
 
-MODULE_DESCRIPTION("Driver MPP (VPU) da Rockchip encapsulado para kernel atual");
+MODULE_DESCRIPTION("Rockchip MPP (VPU) vendor driver wrapped for a current kernel");
 
 void rkmppw_anota_iommu(struct platform_device *pdev, struct device *mestre);
 struct iommu_domain *rkmppw_dominio(struct device *dev);
@@ -152,14 +152,14 @@ static struct dma_iommu_mapping *prepara_mapping_compartilhado(struct device *de
 	if (!iommus[idx].shared_map) {
 		m = arm_iommu_create_mapping(dev, 0, SZ_2G);
 		if (IS_ERR_OR_NULL(m)) {
-			dev_err(dev, "rkmppw: arm_iommu_create_mapping falhou (%ld)\n",
+			dev_err(dev, "rkmppw: arm_iommu_create_mapping failed (%ld)\n",
 				PTR_ERR(m));
 			return NULL;
 		}
 		reserva_iova_zero(m);
 		ret = iommu_attach_group(m->domain, grp);
 		if (ret) {
-			dev_err(dev, "rkmppw: iommu_attach_group falhou (%d)\n", ret);
+			dev_err(dev, "rkmppw: iommu_attach_group failed (%d)\n", ret);
 			arm_iommu_release_mapping(m);
 			return NULL;
 		}
@@ -214,7 +214,7 @@ struct iommu_domain *rkmppw_dominio(struct device *dev)
 	}
 #endif
 	d = iommu_get_domain_for_dev(dev);
-	dev_info(dev, "rkmppw: dominio %px (tipo %#x cookie %d), mapping ARM %px, max_seg %#lx\n",
+	dev_info(dev, "rkmppw: domain %px (type %#x cookie %d), ARM mapping %px, max_seg %#lx\n",
 		 d, d ? d->type : 0, d ? (int)d->cookie_type : -1, m,
 		 (unsigned long)dma_get_max_seg_size(dev));
 	return m ? NULL : d;
