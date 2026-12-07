@@ -329,7 +329,7 @@ void rkmppw_set_fault_handler(struct iommu_domain *domain,
 		iommu_set_fault_handler(domain, trampolim, NULL);
 	else if (!(domain->cookie_type == IOMMU_COOKIE_FAULT_HANDLER &&
 		   domain->handler == trampolim))
-		pr_warn_once("rkmppw: dominio do IOMMU sem fault handler (cookie %d)\n",
+		pr_warn_once("rkmppw: IOMMU domain without a fault handler (cookie %d)\n",
 			     domain->cookie_type);
 }
 
